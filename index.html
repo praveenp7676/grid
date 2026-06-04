@@ -286,8 +286,8 @@
     /* Drag & Resize Corner Handles */
     .handle-hitbox {
       position: absolute;
-      width: 32px;
-      height: 32px;
+      width: 44px;
+      height: 44px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -300,11 +300,11 @@
       pointer-events: none;
     }
 
-    /* Corners exact positioning centers the 32x32 hit area on the 1px grid corner */
-    #handle-tl { top: -16px; left: -16px; cursor: nwse-resize; }
-    #handle-tr { top: -16px; right: -16px; cursor: nesw-resize; }
-    #handle-bl { bottom: -16px; left: -16px; cursor: nesw-resize; }
-    #handle-br { bottom: -16px; right: -16px; cursor: nwse-resize; }
+    /* Corners exact positioning centers the 44x44 hit area on the 2px grid corner */
+    #handle-tl { top: -22px; left: -22px; cursor: nwse-resize; }
+    #handle-tr { top: -22px; right: -22px; cursor: nesw-resize; }
+    #handle-bl { bottom: -22px; left: -22px; cursor: nesw-resize; }
+    #handle-br { bottom: -22px; right: -22px; cursor: nwse-resize; }
 
     /* Viewfinder Crop Corner Visual Representation */
     .handle-visual {
@@ -623,6 +623,142 @@
     #timeline-container:hover #timeline-handle {
       transform: translate(-50%, -50%) scale(1);
     }
+
+    /* Intro Screen Touch Entrypoints */
+    .intro-touch-buttons {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 24px;
+      width: 100%;
+      justify-content: center;
+      z-index: 110;
+    }
+
+    .touch-btn {
+      font-family: 'Outfit', sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 10px 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: var(--transition-smooth);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+      outline: none;
+    }
+
+    .touch-btn:hover, .touch-btn:active {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.25);
+      transform: translateY(-1px);
+    }
+
+    .btn-icon {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* Floating touch controls dock */
+    #touch-controls-dock {
+      position: absolute;
+      bottom: 28px; /* Positioned above the scrubber timeline */
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(15, 15, 15, 0.65);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 30px;
+      padding: 6px 12px;
+      z-index: 40;
+      opacity: 1;
+      transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Auto-hide control dock with grid box */
+    #grid-box.idle ~ #touch-controls-dock,
+    #grid-box.hidden ~ #touch-controls-dock {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 6px);
+    }
+
+    .dock-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #a3a3a3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      outline: none;
+    }
+
+    .dock-btn:hover, .dock-btn:active {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .dock-btn.active {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .dock-icon {
+      width: 18px;
+      height: 18px;
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 20px;
+      background-color: rgba(255, 255, 255, 0.1);
+      margin: 0 4px;
+    }
+
+    @media (max-width: 600px) {
+      .intro-touch-buttons {
+        flex-direction: column;
+        gap: 10px;
+        align-items: center;
+      }
+      .touch-btn {
+        width: 85%;
+        justify-content: center;
+      }
+      #touch-controls-dock {
+        bottom: 24px;
+        padding: 4px 8px;
+        gap: 2px;
+      }
+      .dock-btn {
+        width: 30px;
+        height: 30px;
+      }
+      .dock-icon {
+        width: 14px;
+        height: 14px;
+      }
+      .dock-divider {
+        height: 14px;
+        margin: 0 2px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -645,6 +781,19 @@
         <h1 class="intro-title">CINEMATOGRAPHY GRID</h1>
         <p class="intro-tagline">Drag & drop a video file or YouTube URL to begin analysis</p>
         
+        <!-- Onboarding touch controls for tablet and mobile -->
+        <div class="intro-touch-buttons">
+          <button id="intro-url-btn" class="touch-btn">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            LOAD LINK
+          </button>
+          <button id="intro-file-btn" class="touch-btn">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            OPEN VIDEO
+          </button>
+          <input type="file" id="local-video-input" accept="video/*" style="display: none;">
+        </div>
+
         <div class="shortcut-legend">
           <div class="legend-title">KEYBOARD SHORTCUTS</div>
           <div class="legend-grid">
@@ -671,14 +820,6 @@
         <video id="main-video" playsinline loop></video>
         <div id="yt-player" style="display: none; pointer-events: none;"></div>
       </div>
-
-      <!-- Custom Timeline progress scrubber -->
-      <div id="timeline-container">
-        <div id="timeline-track">
-          <div id="timeline-progress"></div>
-          <div id="timeline-handle"></div>
-        </div>
-      </div>
       
       <!-- Interactive Grid Frame -->
       <div id="grid-box" data-color-mode="white">
@@ -693,6 +834,48 @@
         <div class="handle-hitbox" id="handle-tr"><div class="handle-visual"></div></div>
         <div class="handle-hitbox" id="handle-bl"><div class="handle-visual"></div></div>
         <div class="handle-hitbox" id="handle-br"><div class="handle-visual"></div></div>
+      </div>
+
+      <!-- Custom Timeline progress scrubber -->
+      <div id="timeline-container">
+        <div id="timeline-track">
+          <div id="timeline-progress"></div>
+          <div id="timeline-handle"></div>
+        </div>
+      </div>
+
+      <!-- Floating touch controls dock -->
+      <div id="touch-controls-dock">
+        <button class="dock-btn" id="dock-back-btn" title="Back to Dashboard">
+          <svg viewBox="0 0 24 24" class="dock-icon"><path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="dock-divider"></div>
+        <button class="dock-btn" id="dock-prev-btn" title="Step Back">
+          <svg viewBox="0 0 24 24" class="dock-icon"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="dock-btn" id="dock-play-btn" title="Play / Pause">
+          <svg viewBox="0 0 24 24" class="dock-icon"><g id="dock-play-icon"><polygon points="5 3 19 12 5 21 5 3" stroke="currentColor" stroke-width="2" fill="currentColor" stroke-linejoin="round"/></g></svg>
+        </button>
+        <button class="dock-btn" id="dock-next-btn" title="Step Forward">
+          <svg viewBox="0 0 24 24" class="dock-icon"><path d="M13 17l5-5-5-5M6 17l5-5-5-5" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="dock-divider"></div>
+        <button class="dock-btn" id="dock-grid-btn" title="Toggle Grid">
+          <svg viewBox="0 0 24 24" class="dock-icon"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><line x1="9" y1="3" x2="9" y2="21" stroke="currentColor" stroke-width="2"/><line x1="15" y1="3" x2="15" y2="21" stroke="currentColor" stroke-width="2"/><line x1="3" y1="9" x2="21" y2="9" stroke="currentColor" stroke-width="2"/><line x1="3" y1="15" x2="21" y2="15" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+        <button class="dock-btn" id="dock-color-btn" title="Cycle Colors">
+          <svg viewBox="0 0 24 24" class="dock-icon"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 2a10 10 0 0 1 10 10c0 5.523-4.477 10-10 10S2 17.523 2 12S6.477 2 12 2z" fill="currentColor" opacity="0.3"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+        </button>
+        <button class="dock-btn" id="dock-crop-btn" title="Toggle Crop & Zoom">
+          <svg viewBox="0 0 24 24" class="dock-icon"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+        </button>
+        <button class="dock-btn" id="dock-reset-btn" title="Reset Grid">
+          <svg viewBox="0 0 24 24" class="dock-icon"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l.57-1.19" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+        </button>
+        <div class="dock-divider"></div>
+        <button class="dock-btn" id="dock-screenshot-btn" title="Take Screenshot">
+          <svg viewBox="0 0 24 24" class="dock-icon"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="13" r="4" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+        </button>
       </div>
     </div>
 
@@ -737,6 +920,22 @@
     const timelineContainer = document.getElementById('timeline-container');
     const timelineProgress = document.getElementById('timeline-progress');
     const timelineHandle = document.getElementById('timeline-handle');
+
+    // Tablet/Mobile Touch Elements
+    const introUrlBtn = document.getElementById('intro-url-btn');
+    const introFileBtn = document.getElementById('intro-file-btn');
+    const localVideoInput = document.getElementById('local-video-input');
+    const touchDock = document.getElementById('touch-controls-dock');
+    const dockBackBtn = document.getElementById('dock-back-btn');
+    const dockPrevBtn = document.getElementById('dock-prev-btn');
+    const dockPlayBtn = document.getElementById('dock-play-btn');
+    const dockNextBtn = document.getElementById('dock-next-btn');
+    const dockGridBtn = document.getElementById('dock-grid-btn');
+    const dockColorBtn = document.getElementById('dock-color-btn');
+    const dockCropBtn = document.getElementById('dock-crop-btn');
+    const dockResetBtn = document.getElementById('dock-reset-btn');
+    const dockScreenshotBtn = document.getElementById('dock-screenshot-btn');
+    const dockPlayIcon = document.getElementById('dock-play-icon');
 
     // Grid Relative Coordinates (Represented as ratios 0 to 1 of video size)
     let relLeft = 0.05;
@@ -824,6 +1023,8 @@
         resizeVideoContainerYT();
         resetGrid();
         showHUD("YT STREAM INGESTED");
+        updatePlayPauseIcon();
+        updateDockButtonStates();
       } else {
         // YT library has finished loading globally
         ytPlayer = new YT.Player('yt-player', {
@@ -845,6 +1046,11 @@
               resetGrid();
               showHUD("YT STREAM INGESTED");
               ytPlayer.playVideo();
+              updatePlayPauseIcon();
+              updateDockButtonStates();
+            },
+            'onStateChange': () => {
+              updatePlayPauseIcon();
             },
             'onError': () => {
               showHUD("YT LOADING ERROR");
@@ -927,6 +1133,8 @@
         video.play().catch(() => {
           showHUD("PAUSED (PRESS SPACE)");
         });
+        updatePlayPauseIcon();
+        updateDockButtonStates();
       };
     }
 
@@ -1073,6 +1281,7 @@
         isCropped = true;
         showHUD("ZOOM & CROP ACTIVE");
       }
+      updateDockButtonStates();
     }
 
     // Reset crop state back to 1:1 view
@@ -1086,6 +1295,7 @@
         updateGridStyles();
         isCropped = false;
       }
+      updateDockButtonStates();
     }
 
     // Modal popup input routines
@@ -1105,6 +1315,133 @@
         urlInput.value = '';
       }, 300);
     }
+
+    // Tablet & Mobile Touch Sync Routines
+    function updatePlayPauseIcon() {
+      let isPlaying = false;
+      if (isYoutube && ytPlayer) {
+        try {
+          const state = ytPlayer.getPlayerState();
+          isPlaying = (state === YT.PlayerState.PLAYING);
+        } catch (err) {}
+      } else if (video.src) {
+        isPlaying = !video.paused;
+      }
+
+      if (isPlaying) {
+        // Show Pause Icon SVG path
+        dockPlayIcon.innerHTML = '<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="currentColor" stroke-width="2"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="currentColor" stroke-width="2"/>';
+        dockPlayBtn.setAttribute('title', 'Pause Video');
+      } else {
+        // Show Play Icon SVG path
+        dockPlayIcon.innerHTML = '<polygon points="5 3 19 12 5 21 5 3" stroke="currentColor" stroke-width="2" fill="currentColor" stroke-linejoin="round"/>';
+        dockPlayBtn.setAttribute('title', 'Play Video');
+      }
+    }
+
+    function updateDockButtonStates() {
+      if (isCropped) {
+        dockCropBtn.classList.add('active');
+      } else {
+        dockCropBtn.classList.remove('active');
+      }
+
+      const isGridHidden = gridElement.classList.contains('hidden');
+      if (!isGridHidden) {
+        dockGridBtn.classList.add('active');
+      } else {
+        dockGridBtn.classList.remove('active');
+      }
+    }
+
+    function stepBackward() {
+      if (isYoutube && ytPlayer) {
+        const cur = ytPlayer.getCurrentTime();
+        ytPlayer.seekTo(Math.max(0, cur - 2), true);
+        showHUD("SEEK BACK");
+      } else if (video.src) {
+        video.pause();
+        video.currentTime = Math.max(0, video.currentTime - 0.04);
+        showHUD("STEP BACK");
+      }
+    }
+
+    function stepForward() {
+      if (isYoutube && ytPlayer) {
+        const cur = ytPlayer.getCurrentTime();
+        ytPlayer.seekTo(cur + 2, true);
+        showHUD("SEEK FWD");
+      } else if (video.src) {
+        video.pause();
+        video.currentTime = Math.min(video.duration, video.currentTime + 0.04);
+        showHUD("STEP FWD");
+      }
+    }
+
+    // Onboarding touch controls for mobile/tablet file choosing
+    introUrlBtn.addEventListener('click', showUrlModal);
+    introFileBtn.addEventListener('click', () => {
+      localVideoInput.click();
+    });
+    localVideoInput.addEventListener('change', (e) => {
+      const files = e.target.files;
+      if (files.length > 0) {
+        const file = files[0];
+        if (file.type.startsWith('video/')) {
+          isYoutube = false;
+          const ytPlayerEl = document.getElementById('yt-player');
+          if (ytPlayerEl) ytPlayerEl.style.display = 'none';
+          video.style.display = 'block';
+          resetCropState();
+          loadVideoFile(file);
+        } else {
+          showHUD("ERROR: NOT A VIDEO FILE");
+        }
+      }
+    });
+
+    // Stop events on controls dock from triggering parent click behaviors (like toggling play/pause)
+    touchDock.addEventListener('pointerdown', (e) => e.stopPropagation());
+    touchDock.addEventListener('pointerup', (e) => e.stopPropagation());
+
+    // Connect dock buttons to their JS routines
+    dockBackBtn.addEventListener('click', goBackToHome);
+    dockPrevBtn.addEventListener('click', stepBackward);
+    dockPlayBtn.addEventListener('click', togglePlay);
+    dockNextBtn.addEventListener('click', stepForward);
+    
+    dockGridBtn.addEventListener('click', () => {
+      gridElement.classList.toggle('hidden');
+      const isHidden = gridElement.classList.contains('hidden');
+      showHUD(isHidden ? "GRID HIDDEN" : "GRID SHOWN");
+      updateDockButtonStates();
+    });
+
+    dockColorBtn.addEventListener('click', () => {
+      const modes = ['white', 'black', 'red', 'yellow'];
+      const currentMode = gridElement.getAttribute('data-color-mode') || 'white';
+      const nextIndex = (modes.indexOf(currentMode) + 1) % modes.length;
+      const nextMode = modes[nextIndex];
+      gridElement.setAttribute('data-color-mode', nextMode);
+      showHUD(`COLOR: ${nextMode}`);
+    });
+
+    dockCropBtn.addEventListener('click', () => {
+      toggleCrop();
+    });
+
+    dockResetBtn.addEventListener('click', () => {
+      resetCropState();
+      resetGrid();
+    });
+
+    dockScreenshotBtn.addEventListener('click', takeScreenshot);
+
+    // Call state updates regularly to guarantee sync across API state transitions
+    setInterval(updatePlayPauseIcon, 500);
+
+    video.addEventListener('play', updatePlayPauseIcon);
+    video.addEventListener('pause', updatePlayPauseIcon);
 
     urlCancelBtn.addEventListener('click', hideUrlModal);
     urlLoadBtn.addEventListener('click', () => {
@@ -1545,6 +1882,7 @@
       if (e.key === ' ' || e.code === 'Space') {
         e.preventDefault();
         togglePlay();
+        updatePlayPauseIcon();
       }
 
       // H Key: Toggle overlay visibility
@@ -1553,6 +1891,7 @@
         gridElement.classList.toggle('hidden');
         const isHidden = gridElement.classList.contains('hidden');
         showHUD(isHidden ? "GRID HIDDEN" : "GRID SHOWN");
+        updateDockButtonStates();
       }
 
       // C Key: Cycle grid alignment guide colors
@@ -1576,12 +1915,14 @@
           resetCropState();
           resetGrid();
         }
+        updateDockButtonStates();
       }
 
       // Enter Key: Toggle Crop & Zoom factor
       if (e.key === 'Enter') {
         e.preventDefault();
         toggleCrop();
+        updateDockButtonStates();
       }
 
       // Y or L Keys: Load YouTube link modal popup
