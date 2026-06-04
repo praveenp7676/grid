@@ -1,0 +1,1688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Cinematography Grid Overlay Tool</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&family=JetBrains+Mono:wght@300;400&display=swap');
+
+    /* CSS Variables for Easy Customization */
+    :root {
+      --bg-color: #000000;
+      --bg-darker: #050505;
+      --accent-color: #ffffff;
+      --text-main: #e5e5e5;
+      --text-muted: #8c8c8c;
+      --transition-smooth: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      font-family: 'Outfit', sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    /* Core Layout Wrapper */
+    #app-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background-color: var(--bg-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Onboarding / On-screen Instructions */
+    #intro-screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      background-color: var(--bg-color);
+      transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #intro-screen.fade-out {
+      opacity: 0;
+      transform: scale(0.97);
+      pointer-events: none;
+    }
+
+    .intro-content {
+      text-align: center;
+      max-width: 600px;
+      padding: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .camera-lens-svg {
+      width: 76px;
+      height: 76px;
+      margin-bottom: 28px;
+      opacity: 0.65;
+      animation: float 6s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+
+    .intro-title {
+      font-size: 26px;
+      font-weight: 200;
+      letter-spacing: 0.45em;
+      margin: 0 0 12px 0;
+      color: #ffffff;
+      text-indent: 0.45em; /* Compensate for right letter-spacing */
+    }
+
+    .intro-tagline {
+      font-size: 15px;
+      font-weight: 300;
+      color: var(--text-muted);
+      margin: 0 0 44px 0;
+      letter-spacing: 0.05em;
+    }
+
+    .shortcut-legend {
+      background: rgba(255, 255, 255, 0.015);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      border-radius: 12px;
+      padding: 24px;
+      width: 100%;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+    }
+
+    .legend-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      color: #555555;
+      margin-bottom: 20px;
+      font-weight: 400;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px 24px;
+      text-align: left;
+    }
+
+    @media (max-width: 600px) {
+      .legend-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .legend-item {
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      color: #a3a3a3;
+    }
+
+    .key {
+      font-family: 'JetBrains Mono', monospace;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-bottom-width: 2.5px;
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 400;
+      color: #ffffff;
+      margin-right: 12px;
+      box-shadow: 0 2px 0 rgba(0,0,0,0.4);
+      display: inline-block;
+      min-width: 14px;
+      text-align: center;
+    }
+
+    .action {
+      font-weight: 300;
+    }
+
+    /* Video & Overlay Container */
+    #video-container {
+      position: absolute;
+      display: none;
+      width: 0px;
+      height: 0px;
+      box-shadow: 0 20px 80px rgba(0, 0, 0, 0.9);
+      background-color: var(--bg-darker);
+    }
+
+    #main-video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: fill;
+    }
+
+    /* The Graggable / Resizable Grid Frame */
+    #grid-box {
+      position: absolute;
+      box-sizing: border-box;
+      touch-action: none;
+      z-index: 10;
+      cursor: move;
+      transition: opacity 0.3s ease, border-color 0.3s ease;
+    }
+
+    #grid-box.hidden {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    /* Color Modes Styles */
+    
+    /* 1. White Mode (Default) */
+    #grid-box[data-color-mode="white"] {
+      border: 2px solid rgba(255, 255, 255, 0.35);
+    }
+    #grid-box[data-color-mode="white"].idle {
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+    #grid-box[data-color-mode="white"] .grid-line-v,
+    #grid-box[data-color-mode="white"] .grid-line-h {
+      background-color: rgba(255, 255, 255, 0.32);
+    }
+    #grid-box[data-color-mode="white"] .handle-visual {
+      border-color: rgba(255, 255, 255, 0.75);
+    }
+
+    /* 2. Black Mode */
+    #grid-box[data-color-mode="black"] {
+      border: 2px solid rgba(0, 0, 0, 0.55);
+    }
+    #grid-box[data-color-mode="black"].idle {
+      border-color: rgba(0, 0, 0, 0.15);
+    }
+    #grid-box[data-color-mode="black"] .grid-line-v,
+    #grid-box[data-color-mode="black"] .grid-line-h {
+      background-color: rgba(0, 0, 0, 0.45);
+    }
+    #grid-box[data-color-mode="black"] .handle-visual {
+      border-color: rgba(0, 0, 0, 0.85);
+    }
+
+    /* 3. Red Mode */
+    #grid-box[data-color-mode="red"] {
+      border: 2px solid rgba(239, 68, 68, 0.55);
+    }
+    #grid-box[data-color-mode="red"].idle {
+      border-color: rgba(239, 68, 68, 0.15);
+    }
+    #grid-box[data-color-mode="red"] .grid-line-v,
+    #grid-box[data-color-mode="red"] .grid-line-h {
+      background-color: rgba(239, 68, 68, 0.45);
+    }
+    #grid-box[data-color-mode="red"] .handle-visual {
+      border-color: rgba(239, 68, 68, 0.85);
+    }
+
+    /* 4. Yellow Mode */
+    #grid-box[data-color-mode="yellow"] {
+      border: 2px solid rgba(245, 158, 11, 0.55);
+    }
+    #grid-box[data-color-mode="yellow"].idle {
+      border-color: rgba(245, 158, 11, 0.15);
+    }
+    #grid-box[data-color-mode="yellow"] .grid-line-v,
+    #grid-box[data-color-mode="yellow"] .grid-line-h {
+      background-color: rgba(245, 158, 11, 0.45);
+    }
+    #grid-box[data-color-mode="yellow"] .handle-visual {
+      border-color: rgba(245, 158, 11, 0.85);
+    }
+
+    /* Grid Lines (Rule of Thirds) */
+    .grid-line-v {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      pointer-events: none;
+      transition: background-color 0.3s ease;
+    }
+    #grid-v1 { left: 33.3333%; }
+    #grid-v2 { left: 66.6667%; }
+
+    .grid-line-h {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      pointer-events: none;
+      transition: background-color 0.3s ease;
+    }
+    #grid-h1 { top: 33.3333%; }
+    #grid-h2 { top: 66.6667%; }
+
+    /* Drag & Resize Corner Handles */
+    .handle-hitbox {
+      position: absolute;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #grid-box.idle .handle-hitbox {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Corners exact positioning centers the 32x32 hit area on the 1px grid corner */
+    #handle-tl { top: -16px; left: -16px; cursor: nwse-resize; }
+    #handle-tr { top: -16px; right: -16px; cursor: nesw-resize; }
+    #handle-bl { bottom: -16px; left: -16px; cursor: nesw-resize; }
+    #handle-br { bottom: -16px; right: -16px; cursor: nwse-resize; }
+
+    /* Viewfinder Crop Corner Visual Representation */
+    .handle-visual {
+      width: 11px;
+      height: 11px;
+      box-sizing: border-box;
+      pointer-events: none;
+      border: 0 solid transparent;
+      transition: border-color 0.2s, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #handle-tl .handle-visual { border-top-width: 2px; border-left-width: 2px; }
+    #handle-tr .handle-visual { border-top-width: 2px; border-right-width: 2px; }
+    #handle-bl .handle-visual { border-bottom-width: 2px; border-left-width: 2px; }
+    #handle-br .handle-visual { border-bottom-width: 2px; border-right-width: 2px; }
+
+    /* Micro-animation scale when hovering hitboxes */
+    .handle-hitbox:hover .handle-visual {
+      transform: scale(1.25);
+    }
+    
+    #grid-box[data-color-mode="white"] .handle-hitbox:hover .handle-visual { border-color: #ffffff; }
+    #grid-box[data-color-mode="black"] .handle-hitbox:hover .handle-visual { border-color: #000000; }
+    #grid-box[data-color-mode="red"] .handle-hitbox:hover .handle-visual { border-color: #ef4444; }
+    #grid-box[data-color-mode="yellow"] .handle-hitbox:hover .handle-visual { border-color: #fbbf24; }
+
+    /* Drag and Drop Drag-over Visual Overlay */
+    #drop-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: rgba(0, 0, 0, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #drop-overlay.drag-active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #drop-overlay * {
+      pointer-events: none; /* Prevents flicker on children during dragover */
+    }
+
+    .drop-dashed-box {
+      border: 1.5px dashed rgba(255, 255, 255, 0.2);
+      border-radius: 16px;
+      padding: 56px 40px;
+      text-align: center;
+      max-width: 480px;
+      width: 85%;
+      background: rgba(255, 255, 255, 0.015);
+      box-shadow: 0 30px 100px rgba(0, 0, 0, 0.9);
+      transition: border-color 0.3s, background 0.3s;
+    }
+
+    #drop-overlay.drag-active .drop-dashed-box {
+      border-color: rgba(255, 255, 255, 0.6);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .drop-icon-svg {
+      width: 52px;
+      height: 52px;
+      stroke: rgba(255, 255, 255, 0.4);
+      stroke-width: 1.25;
+      fill: none;
+      margin-bottom: 24px;
+      transition: stroke 0.3s;
+    }
+
+    #drop-overlay.drag-active .drop-icon-svg {
+      stroke: rgba(255, 255, 255, 0.8);
+      animation: bounce 1.5s ease-in-out infinite;
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .drop-text {
+      font-size: 18px;
+      font-weight: 300;
+      letter-spacing: 0.15em;
+      color: #ffffff;
+      margin-bottom: 8px;
+    }
+
+    .drop-subtext {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 300;
+      letter-spacing: 0.02em;
+    }
+
+    /* HUD System Alert Display */
+    #hud {
+      position: absolute;
+      top: 28px;
+      right: 28px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 400;
+      letter-spacing: 0.2em;
+      background-color: rgba(0, 0, 0, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 8px 18px;
+      border-radius: 4px;
+      color: #ffffff;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 200;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    #hud.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Media Wrapper for Zooming/Cropping */
+    #media-wrapper {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      overflow: hidden;
+      transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Fix YouTube Iframe Sizing Bug */
+    #yt-player, #video-container iframe {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+    }
+
+    /* URL Modal Dialog Overlay */
+    #url-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #url-overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .url-card {
+      background: rgba(20, 20, 20, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 32px;
+      max-width: 440px;
+      width: 85%;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+      text-align: center;
+      transform: scale(0.95);
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #url-overlay.visible .url-card {
+      transform: scale(1);
+    }
+
+    .url-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.25em;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+    }
+
+    #url-input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 12px 16px;
+      color: #ffffff;
+      font-family: 'Outfit', sans-serif;
+      font-size: 14px;
+      margin-bottom: 24px;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    #url-input:focus {
+      border-color: rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .url-buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+    }
+
+    .url-buttons button {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: #a3a3a3;
+      transition: all 0.2s;
+    }
+
+    #url-load-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    #url-load-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    #url-cancel-btn:hover {
+      color: #ffffff;
+    }
+
+    /* Custom Timeline Progress Scrubber */
+    #timeline-container {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      z-index: 30;
+      padding: 0 12px;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0));
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Fade out timeline together with grid handles when idle */
+    #grid-box.idle ~ #timeline-container,
+    #grid-box.hidden ~ #timeline-container {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+    }
+
+    #timeline-track {
+      width: 100%;
+      height: 4px;
+      background-color: rgba(255, 255, 255, 0.2);
+      position: relative;
+      border-radius: 2px;
+      transition: height 0.15s ease;
+    }
+
+    #timeline-container:hover #timeline-track {
+      height: 6px;
+    }
+
+    #timeline-progress {
+      height: 100%;
+      width: 0%;
+      background-color: #ffffff;
+      border-radius: 2px;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    #timeline-handle {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background-color: #ffffff;
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      transform: translate(-50%, -50%) scale(0);
+      transition: transform 0.15s ease;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    #timeline-container:hover #timeline-handle {
+      transform: translate(-50%, -50%) scale(1);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="app-container">
+    
+    <!-- HUD Notifications -->
+    <div id="hud">SYSTEM INITIALIZED</div>
+
+    <!-- Onboarding Dashboard -->
+    <div id="intro-screen">
+      <div class="intro-content">
+        <svg viewBox="0 0 100 100" class="camera-lens-svg">
+          <circle cx="50" cy="50" r="45" stroke="rgba(255,255,255,0.3)" stroke-width="1" fill="none"/>
+          <circle cx="50" cy="50" r="22" stroke="rgba(255,255,255,0.2)" stroke-width="1" fill="none"/>
+          <line x1="50" y1="5" x2="50" y2="95" stroke="rgba(255,255,255,0.1)" stroke-width="1" stroke-dasharray="3 3"/>
+          <line x1="5" y1="50" x2="95" y2="50" stroke="rgba(255,255,255,0.1)" stroke-width="1" stroke-dasharray="3 3"/>
+          <rect x="36" y="36" width="28" height="28" rx="2" stroke="rgba(255,255,255,0.2)" stroke-width="1" fill="none"/>
+        </svg>
+        <h1 class="intro-title">CINEMATOGRAPHY GRID</h1>
+        <p class="intro-tagline">Drag & drop a video file or YouTube URL to begin analysis</p>
+        
+        <div class="shortcut-legend">
+          <div class="legend-title">KEYBOARD SHORTCUTS</div>
+          <div class="legend-grid">
+            <div class="legend-item"><span class="key">H</span> <span class="action">Toggle grid overlay</span></div>
+            <div class="legend-item"><span class="key">Space</span> <span class="action">Play / Pause video</span></div>
+            <div class="legend-item"><span class="key">←</span><span class="key">→</span> <span class="action">Scrub / step frames (24fps)</span></div>
+            <div class="legend-item"><span class="key">↑</span><span class="key">↓</span> <span class="action">Volume adjustments</span></div>
+            <div class="legend-item"><span class="key">M</span> <span class="action">Mute / Unmute audio</span></div>
+            <div class="legend-item"><span class="key">F</span> <span class="action">Toggle fullscreen</span></div>
+            <div class="legend-item"><span class="key">R</span> <span class="action">Reset grid & crop zoom</span></div>
+            <div class="legend-item"><span class="key">C</span> <span class="action">Cycle grid colors</span></div>
+            <div class="legend-item"><span class="key">Enter</span> <span class="action">Toggle crop & zoom</span></div>
+            <div class="legend-item"><span class="key">Y</span> / <span class="key">L</span> <span class="action">Load YouTube link</span></div>
+            <div class="legend-item"><span class="key">Backspace</span> <span class="action">Go back to home page</span></div>
+            <div class="legend-item"><span class="key">S</span> <span class="action">Capture frame + grid</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Analysis Workspace -->
+    <div id="video-container">
+      <div id="media-wrapper">
+        <video id="main-video" playsinline loop></video>
+        <div id="yt-player" style="display: none; pointer-events: none;"></div>
+      </div>
+
+      <!-- Custom Timeline progress scrubber -->
+      <div id="timeline-container">
+        <div id="timeline-track">
+          <div id="timeline-progress"></div>
+          <div id="timeline-handle"></div>
+        </div>
+      </div>
+      
+      <!-- Interactive Grid Frame -->
+      <div id="grid-box" data-color-mode="white">
+        <!-- Rule of Thirds division lines -->
+        <div class="grid-line-v" id="grid-v1"></div>
+        <div class="grid-line-v" id="grid-v2"></div>
+        <div class="grid-line-h" id="grid-h1"></div>
+        <div class="grid-line-h" id="grid-h2"></div>
+        
+        <!-- Viewfinder Corners (Touch & Mouse handles) -->
+        <div class="handle-hitbox" id="handle-tl"><div class="handle-visual"></div></div>
+        <div class="handle-hitbox" id="handle-tr"><div class="handle-visual"></div></div>
+        <div class="handle-hitbox" id="handle-bl"><div class="handle-visual"></div></div>
+        <div class="handle-hitbox" id="handle-br"><div class="handle-visual"></div></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- YouTube URL Modal -->
+  <div id="url-overlay">
+    <div class="url-card">
+      <div class="url-title">LOAD VIDEO LINK</div>
+      <input type="text" id="url-input" placeholder="Paste YouTube link here..." autocomplete="off">
+      <div class="url-buttons">
+        <button id="url-cancel-btn">CANCEL</button>
+        <button id="url-load-btn">LOAD VIDEO</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drag-and-Drop Dropzone Glassmorphic Modal -->
+  <div id="drop-overlay">
+    <div class="drop-dashed-box">
+      <svg class="drop-icon-svg" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="drop-text">DROP VIDEO FILE OR URL</div>
+      <div class="drop-subtext">Release to load in real-time composition workspace</div>
+    </div>
+  </div>
+
+  <script>
+    // Elements references
+    const videoContainer = document.getElementById('video-container');
+    const video = document.getElementById('main-video');
+    const gridElement = document.getElementById('grid-box');
+    const introScreen = document.getElementById('intro-screen');
+    const dropOverlay = document.getElementById('drop-overlay');
+    const hud = document.getElementById('hud');
+    const mediaWrapper = document.getElementById('media-wrapper');
+    const urlOverlay = document.getElementById('url-overlay');
+    const urlInput = document.getElementById('url-input');
+    const urlCancelBtn = document.getElementById('url-cancel-btn');
+    const urlLoadBtn = document.getElementById('url-load-btn');
+    const timelineContainer = document.getElementById('timeline-container');
+    const timelineProgress = document.getElementById('timeline-progress');
+    const timelineHandle = document.getElementById('timeline-handle');
+
+    // Grid Relative Coordinates (Represented as ratios 0 to 1 of video size)
+    let relLeft = 0.05;
+    let relTop = 0.05;
+    let relWidth = 0.9;
+    let relHeight = 0.9;
+
+    // Control State Flags
+    let isDragging = false;
+    let isResizing = false;
+    let activeHandle = null;
+    let isYoutube = false;
+    let ytPlayer = null;
+    let isCropped = false;
+    let savedGridCoords = { left: 0.05, top: 0.05, width: 0.90, height: 0.90 };
+
+    // Interaction Starting Coordinates
+    let startPointerX = 0;
+    let startPointerY = 0;
+    let startLeft = 0;
+    let startTop = 0;
+    let startWidth = 0;
+    let startHeight = 0;
+
+    // UI Boundaries Constants
+    const minWidth = 40;
+    const minHeight = 40;
+
+    // HUD Display System
+    let hudTimer = null;
+    function showHUD(text) {
+      hud.textContent = text.toUpperCase();
+      hud.classList.add('visible');
+      if (hudTimer) clearTimeout(hudTimer);
+      hudTimer = setTimeout(() => {
+        hud.classList.remove('visible');
+      }, 1000);
+    }
+
+    // Auto-hide Handles Logic
+    let idleTimer = null;
+    const IDLE_TIMEOUT = 1200; // 1.2 seconds idle time
+
+    function showInteractiveUI() {
+      gridElement.classList.remove('idle');
+      resetIdleTimer();
+    }
+
+    function resetIdleTimer() {
+      if (idleTimer) clearTimeout(idleTimer);
+      if (!isDragging && !isResizing) {
+        idleTimer = setTimeout(() => {
+          gridElement.classList.add('idle');
+        }, IDLE_TIMEOUT);
+      }
+    }
+
+    // YouTube API Loader
+    const tag = document.createElement('script');
+    tag.src = "https://www.youtube.com/iframe_api";
+    const firstScriptTag = document.getElementsByTagName('script')[0];
+    firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+    function getYouTubeId(url) {
+      const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+      const match = url.match(regExp);
+      return (match && match[2].length === 11) ? match[2] : null;
+    }
+
+    function loadYoutubeVideo(videoId) {
+      // Clean up local video
+      video.pause();
+      video.style.display = 'none';
+      
+      isYoutube = true;
+      resetCropState();
+      
+      const ytPlayerEl = document.getElementById('yt-player');
+      ytPlayerEl.style.display = 'block';
+      videoContainer.style.display = 'block';
+      introScreen.classList.add('fade-out');
+
+      if (ytPlayer) {
+        ytPlayer.loadVideoById(videoId);
+        resizeVideoContainerYT();
+        resetGrid();
+        showHUD("YT STREAM INGESTED");
+      } else {
+        // YT library has finished loading globally
+        ytPlayer = new YT.Player('yt-player', {
+          height: '100%',
+          width: '100%',
+          videoId: videoId,
+          playerVars: {
+            'autoplay': 1,
+            'controls': 0,
+            'rel': 0,
+            'showinfo': 0,
+            'iv_load_policy': 3,
+            'modestbranding': 1,
+            'disablekb': 1
+          },
+          events: {
+            'onReady': () => {
+              resizeVideoContainerYT();
+              resetGrid();
+              showHUD("YT STREAM INGESTED");
+              ytPlayer.playVideo();
+            },
+            'onError': () => {
+              showHUD("YT LOADING ERROR");
+            }
+          }
+        });
+      }
+    }
+
+    // Global dragover handlers
+    window.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.add('drag-active');
+    });
+
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.add('drag-active');
+    });
+
+    dropOverlay.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.remove('drag-active');
+    });
+
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.remove('drag-active');
+    });
+
+    dropOverlay.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.remove('drag-active');
+      
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        const file = files[0];
+        if (file.type.startsWith('video/')) {
+          // Hide YouTube
+          isYoutube = false;
+          const ytPlayerEl = document.getElementById('yt-player');
+          if (ytPlayerEl) ytPlayerEl.style.display = 'none';
+          
+          video.style.display = 'block';
+          resetCropState();
+          loadVideoFile(file);
+        } else {
+          showHUD("ERROR: NOT A VIDEO FILE");
+        }
+      } else {
+        // Try to read dropped URL text
+        const textData = e.dataTransfer.getData('text/plain');
+        if (textData) {
+          const ytId = getYouTubeId(textData.trim());
+          if (ytId) {
+            loadYoutubeVideo(ytId);
+          } else {
+            showHUD("ERROR: INVALID LINK");
+          }
+        }
+      }
+    });
+
+    // Ingest local video file offline
+    let currentVideoUrl = null;
+    function loadVideoFile(file) {
+      if (currentVideoUrl) {
+        URL.revokeObjectURL(currentVideoUrl);
+      }
+      
+      currentVideoUrl = URL.createObjectURL(file);
+      video.src = currentVideoUrl;
+      videoContainer.style.display = 'block';
+      introScreen.classList.add('fade-out');
+      
+      video.onloadedmetadata = () => {
+        resizeVideoContainer();
+        resetGrid();
+        showHUD("LOCAL VIDEO INGESTED");
+        video.play().catch(() => {
+          showHUD("PAUSED (PRESS SPACE)");
+        });
+      };
+    }
+
+    // Proportional Scaling Logic to fit screen and restrict grid boundary
+    function resizeVideoContainer() {
+      if (!video.videoWidth || !video.videoHeight) return;
+
+      const videoRatio = video.videoWidth / video.videoHeight;
+      const screenW = window.innerWidth;
+      const screenH = window.innerHeight;
+      const screenRatio = screenW / screenH;
+
+      let w, h, t, l;
+
+      if (videoRatio > screenRatio) {
+        // Video aspect ratio wider than monitor
+        w = screenW;
+        h = screenW / videoRatio;
+        t = (screenH - h) / 2;
+        l = 0;
+      } else {
+        // Video aspect ratio taller than monitor
+        h = screenH;
+        w = screenH * videoRatio;
+        l = (screenW - w) / 2;
+        t = 0;
+      }
+
+      videoContainer.style.width = w + 'px';
+      videoContainer.style.height = h + 'px';
+      videoContainer.style.top = t + 'px';
+      videoContainer.style.left = l + 'px';
+    }
+
+    function resizeVideoContainerYT() {
+      const videoRatio = 16 / 9; // YouTube default ratio
+      const screenW = window.innerWidth;
+      const screenH = window.innerHeight;
+      const screenRatio = screenW / screenH;
+
+      let w, h, t, l;
+
+      if (videoRatio > screenRatio) {
+        w = screenW;
+        h = screenW / videoRatio;
+        t = (screenH - h) / 2;
+        l = 0;
+      } else {
+        h = screenH;
+        w = screenH * videoRatio;
+        l = (screenW - w) / 2;
+        t = 0;
+      }
+
+      videoContainer.style.width = w + 'px';
+      videoContainer.style.height = h + 'px';
+      videoContainer.style.top = t + 'px';
+      videoContainer.style.left = l + 'px';
+    }
+
+    // Translate percentages back into relative viewport styles
+    function updateGridStyles() {
+      if (isYoutube) {
+        if (!ytPlayer) return;
+      } else {
+        if (!video.src || !video.videoWidth) return;
+      }
+      
+      const containerRect = videoContainer.getBoundingClientRect();
+      const pxLeft = relLeft * containerRect.width;
+      const pxTop = relTop * containerRect.height;
+      const pxWidth = relWidth * containerRect.width;
+      const pxHeight = relHeight * containerRect.height;
+
+      gridElement.style.left = pxLeft + 'px';
+      gridElement.style.top = pxTop + 'px';
+      gridElement.style.width = pxWidth + 'px';
+      gridElement.style.height = pxHeight + 'px';
+    }
+
+    // Recalculate percent values based on visual layout
+    function updateRelativeCoordinates() {
+      if (isYoutube) {
+        if (!ytPlayer) return;
+      } else {
+        if (!video.src || !video.videoWidth) return;
+      }
+
+      const containerRect = videoContainer.getBoundingClientRect();
+      if (containerRect.width === 0 || containerRect.height === 0) return;
+      relLeft = gridElement.offsetLeft / containerRect.width;
+      relTop = gridElement.offsetTop / containerRect.height;
+      relWidth = gridElement.offsetWidth / containerRect.width;
+      relHeight = gridElement.offsetHeight / containerRect.height;
+    }
+
+    // Reset grid boundary box
+    function resetGrid() {
+      relLeft = 0.05;
+      relTop = 0.05;
+      relWidth = 0.90;
+      relHeight = 0.90;
+      updateGridStyles();
+      showHUD("GRID FRAMING RESET");
+    }
+
+    // Zoom & Crop Toggle function
+    function toggleCrop() {
+      if (!isYoutube && !video.src) return;
+      if (isYoutube && !ytPlayer) return;
+
+      if (isCropped) {
+        resetCropState();
+        showHUD("CROP RESET");
+      } else {
+        // Save current guides positions for restore
+        savedGridCoords.left = relLeft;
+        savedGridCoords.top = relTop;
+        savedGridCoords.width = relWidth;
+        savedGridCoords.height = relHeight;
+
+        const containerRect = videoContainer.getBoundingClientRect();
+        
+        // Calculate fit scale factor (uniform scaling based on smallest ratio)
+        const scale = Math.min(1 / relWidth, 1 / relHeight);
+
+        // Center target alignment relative to container
+        const targetLeft = 0;
+        const targetTop = (containerRect.height - relHeight * containerRect.height * scale) / 2;
+
+        const translateX = -relLeft * containerRect.width + targetLeft / scale;
+        const translateY = -relTop * containerRect.height + targetTop / scale;
+
+        mediaWrapper.style.transformOrigin = 'top left';
+        mediaWrapper.style.transform = `scale(${scale}) translate(${translateX}px, ${translateY}px)`;
+
+        // Reset grid coordinates to 90% view so they can overlay on zoomed elements
+        relLeft = 0.05;
+        relTop = 0.05;
+        relWidth = 0.90;
+        relHeight = 0.90;
+        updateGridStyles();
+
+        isCropped = true;
+        showHUD("ZOOM & CROP ACTIVE");
+      }
+    }
+
+    // Reset crop state back to 1:1 view
+    function resetCropState() {
+      mediaWrapper.style.transform = 'none';
+      if (isCropped) {
+        relLeft = savedGridCoords.left;
+        relTop = savedGridCoords.top;
+        relWidth = savedGridCoords.width;
+        relHeight = savedGridCoords.height;
+        updateGridStyles();
+        isCropped = false;
+      }
+    }
+
+    // Modal popup input routines
+    function showUrlModal() {
+      urlOverlay.style.display = 'flex';
+      setTimeout(() => {
+        urlOverlay.classList.add('visible');
+        urlInput.focus();
+      }, 10);
+    }
+
+    // Hide URL Loader Modal
+    function hideUrlModal() {
+      urlOverlay.classList.remove('visible');
+      setTimeout(() => {
+        urlOverlay.style.display = 'none';
+        urlInput.value = '';
+      }, 300);
+    }
+
+    urlCancelBtn.addEventListener('click', hideUrlModal);
+    urlLoadBtn.addEventListener('click', () => {
+      const val = urlInput.value.trim();
+      if (val) {
+        const ytId = getYouTubeId(val);
+        if (ytId) {
+          loadYoutubeVideo(ytId);
+          hideUrlModal();
+        } else {
+          showHUD("INVALID YOUTUBE LINK");
+        }
+      }
+    });
+
+    urlInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        urlLoadBtn.click();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        hideUrlModal();
+      }
+    });
+
+    // Pointer events capturing drag/resize logic (Touch + Mouse unification)
+    gridElement.addEventListener('pointerdown', (e) => {
+      if (gridElement.classList.contains('hidden')) return;
+
+      e.preventDefault();
+      
+      // Stop idle timer during interaction
+      if (idleTimer) clearTimeout(idleTimer);
+      gridElement.classList.remove('idle');
+
+      const handleHitbox = e.target.closest('.handle-hitbox');
+      
+      startPointerX = e.clientX;
+      startPointerY = e.clientY;
+      startLeft = gridElement.offsetLeft;
+      startTop = gridElement.offsetTop;
+      startWidth = gridElement.offsetWidth;
+      startHeight = gridElement.offsetHeight;
+
+      if (handleHitbox) {
+        isResizing = true;
+        activeHandle = handleHitbox.id.replace('handle-', ''); // 'tl', 'tr', 'bl', 'br'
+      } else {
+        isDragging = true;
+      }
+      gridElement.setPointerCapture(e.pointerId);
+    });
+
+    gridElement.addEventListener('pointermove', (e) => {
+      if (!isDragging && !isResizing) return;
+
+      const containerRect = videoContainer.getBoundingClientRect();
+      const deltaX = e.clientX - startPointerX;
+      const deltaY = e.clientY - startPointerY;
+
+      if (isDragging) {
+        let newLeft = startLeft + deltaX;
+        let newTop = startTop + deltaY;
+
+        const maxLeft = containerRect.width - startWidth;
+        const maxTop = containerRect.height - startHeight;
+
+        newLeft = Math.max(0, Math.min(newLeft, maxLeft));
+        newTop = Math.max(0, Math.min(newTop, maxTop));
+
+        gridElement.style.left = newLeft + 'px';
+        gridElement.style.top = newTop + 'px';
+      } else if (isResizing) {
+        let newLeft = startLeft;
+        let newTop = startTop;
+        let newWidth = startWidth;
+        let newHeight = startHeight;
+
+        if (activeHandle === 'tl') {
+          const maxLeft = startLeft + startWidth - minWidth;
+          newLeft = Math.max(0, Math.min(startLeft + deltaX, maxLeft));
+          newWidth = startWidth + (startLeft - newLeft);
+
+          const maxTop = startTop + startHeight - minHeight;
+          newTop = Math.max(0, Math.min(startTop + deltaY, maxTop));
+          newHeight = startHeight + (startTop - newTop);
+        } else if (activeHandle === 'tr') {
+          const maxTop = startTop + startHeight - minHeight;
+          newTop = Math.max(0, Math.min(startTop + deltaY, maxTop));
+          newHeight = startHeight + (startTop - newTop);
+
+          const maxWidth = containerRect.width - startLeft;
+          newWidth = Math.max(minWidth, Math.min(startWidth + deltaX, maxWidth));
+        } else if (activeHandle === 'bl') {
+          const maxLeft = startLeft + startWidth - minWidth;
+          newLeft = Math.max(0, Math.min(startLeft + deltaX, maxLeft));
+          newWidth = startWidth + (startLeft - newLeft);
+
+          const maxHeight = containerRect.height - startTop;
+          newHeight = Math.max(minHeight, Math.min(startHeight + deltaY, maxHeight));
+        } else if (activeHandle === 'br') {
+          const maxWidth = containerRect.width - startLeft;
+          const maxHeight = containerRect.height - startTop;
+
+          newWidth = Math.max(minWidth, Math.min(startWidth + deltaX, maxWidth));
+          newHeight = Math.max(minHeight, Math.min(startHeight + deltaY, maxHeight));
+        }
+
+        gridElement.style.left = newLeft + 'px';
+        gridElement.style.top = newTop + 'px';
+        gridElement.style.width = newWidth + 'px';
+        gridElement.style.height = newHeight + 'px';
+      }
+
+      updateRelativeCoordinates();
+    });
+
+    const endInteraction = (e) => {
+      if (!isDragging && !isResizing) return;
+      
+      isDragging = false;
+      isResizing = false;
+      activeHandle = null;
+      
+      try {
+        gridElement.releasePointerCapture(e.pointerId);
+      } catch (err) {}
+      
+      resetIdleTimer();
+    };
+
+    gridElement.addEventListener('pointerup', endInteraction);
+    gridElement.addEventListener('pointercancel', endInteraction);
+
+    // Fade-in UI on movement
+    window.addEventListener('pointermove', showInteractiveUI);
+    window.addEventListener('pointerdown', showInteractiveUI);
+
+    // Quick Play / Pause Click Detection
+    let tapStartX = 0;
+    let tapStartY = 0;
+    let tapStartTime = 0;
+
+    window.addEventListener('pointerdown', (e) => {
+      // Ignore clicks if user is inputting URLs
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      
+      tapStartX = e.clientX;
+      tapStartY = e.clientY;
+      tapStartTime = Date.now();
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (isDragging || isResizing) return;
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+
+      const deltaX = e.clientX - tapStartX;
+      const deltaY = e.clientY - tapStartY;
+      const distance = Math.hypot(deltaX, deltaY);
+      const duration = Date.now() - tapStartTime;
+
+      if (distance < 5 && duration < 250) {
+        // Toggle if click hits video viewport, container, or grid lines
+        const target = e.target;
+        if (
+          target === video ||
+          target === videoContainer ||
+          target === gridElement ||
+          target.id === 'yt-player' ||
+          target.classList.contains('grid-line-v') ||
+          target.classList.contains('grid-line-h')
+        ) {
+          togglePlay();
+        }
+      }
+    });
+
+    function togglePlay() {
+      if (isYoutube) {
+        if (!ytPlayer) return;
+        const state = ytPlayer.getPlayerState();
+        if (state === YT.PlayerState.PLAYING) {
+          ytPlayer.pauseVideo();
+          showHUD("PAUSED");
+        } else {
+          ytPlayer.playVideo();
+          showHUD("PLAYING");
+        }
+      } else {
+        if (!video.src) return;
+        if (video.paused) {
+          video.play();
+          showHUD("PLAYING");
+        } else {
+          video.pause();
+          showHUD("PAUSED");
+        }
+      }
+    }
+
+    // Playback Progress & Timeline Seeking Functions
+    let isScrubbing = false;
+    let wasPlayingBeforeScrub = false;
+
+    function getDuration() {
+      if (isYoutube && ytPlayer) {
+        return ytPlayer.getDuration() || 0;
+      } else {
+        return video.duration || 0;
+      }
+    }
+
+    function getCurrentTime() {
+      if (isYoutube && ytPlayer) {
+        return ytPlayer.getCurrentTime() || 0;
+      } else {
+        return video.currentTime || 0;
+      }
+    }
+
+    function setCurrentTime(seconds) {
+      if (isYoutube && ytPlayer) {
+        ytPlayer.seekTo(seconds, true);
+      } else {
+        video.currentTime = seconds;
+      }
+    }
+
+    function updateProgressBar() {
+      const dur = getDuration();
+      const cur = getCurrentTime();
+      if (dur > 0 && !isScrubbing) {
+        const pct = (cur / dur) * 100;
+        timelineProgress.style.width = pct + '%';
+        timelineHandle.style.left = pct + '%';
+      }
+    }
+
+    // Synchronize updates (every 250ms for YouTube iframe queries)
+    setInterval(updateProgressBar, 250);
+    video.addEventListener('timeupdate', updateProgressBar);
+
+    function handleScrub(e) {
+      const rect = timelineContainer.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const pct = Math.max(0, Math.min(1, clickX / rect.width));
+      const dur = getDuration();
+      
+      if (dur > 0) {
+        const targetTime = pct * dur;
+        setCurrentTime(targetTime);
+        timelineProgress.style.width = (pct * 100) + '%';
+        timelineHandle.style.left = (pct * 100) + '%';
+      }
+    }
+
+    timelineContainer.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      isScrubbing = true;
+      timelineContainer.setPointerCapture(e.pointerId);
+      
+      if (isYoutube && ytPlayer) {
+        const state = ytPlayer.getPlayerState();
+        wasPlayingBeforeScrub = (state === YT.PlayerState.PLAYING);
+        ytPlayer.pauseVideo();
+      } else {
+        wasPlayingBeforeScrub = !video.paused;
+        video.pause();
+      }
+      
+      handleScrub(e);
+    });
+
+    timelineContainer.addEventListener('pointermove', (e) => {
+      if (isScrubbing) {
+        handleScrub(e);
+      }
+    });
+
+    const endScrub = (e) => {
+      if (!isScrubbing) return;
+      isScrubbing = false;
+      try {
+        timelineContainer.releasePointerCapture(e.pointerId);
+      } catch (err) {}
+      
+      if (wasPlayingBeforeScrub) {
+        if (isYoutube && ytPlayer) {
+          ytPlayer.playVideo();
+        } else {
+          video.play();
+        }
+      }
+      resetIdleTimer();
+    };
+
+    timelineContainer.addEventListener('pointerup', endScrub);
+    timelineContainer.addEventListener('pointercancel', endScrub);
+
+    // Canvas Composition Screenshot Exporter
+    function takeScreenshot() {
+      if (isYoutube) {
+        showHUD("YT CAPTURE: USE DEVICE SCREENSHOT");
+        return;
+      }
+      if (!video.src || !video.videoWidth) {
+        showHUD("NO VIDEO LOADED");
+        return;
+      }
+
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        
+        // Render current raw video frame
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        
+        // If guides overlay is visible, draw framing guides directly onto the image
+        const isGridHidden = gridElement.classList.contains('hidden');
+        if (!isGridHidden) {
+          const mode = gridElement.getAttribute('data-color-mode') || 'white';
+          let borderCol = 'rgba(255, 255, 255, 0.8)';
+          let gridLineCol = 'rgba(255, 255, 255, 0.6)';
+          
+          if (mode === 'black') {
+            borderCol = 'rgba(0, 0, 0, 0.8)';
+            gridLineCol = 'rgba(0, 0, 0, 0.6)';
+          } else if (mode === 'red') {
+            borderCol = 'rgba(239, 68, 68, 0.8)';
+            gridLineCol = 'rgba(239, 68, 68, 0.6)';
+          } else if (mode === 'yellow') {
+            borderCol = 'rgba(245, 158, 11, 0.8)';
+            gridLineCol = 'rgba(245, 158, 11, 0.6)';
+          }
+          
+          // Map guides coordinates proportional to canvas scale
+          const x = relLeft * canvas.width;
+          const y = relTop * canvas.height;
+          const w = relWidth * canvas.width;
+          const h = relHeight * canvas.height;
+          
+          // Draw grid crop box border (stroke size scaled to image resolution)
+          ctx.strokeStyle = borderCol;
+          ctx.lineWidth = Math.max(2, Math.round(canvas.width / 500));
+          ctx.strokeRect(x, y, w, h);
+          
+          // Draw rule of thirds inner divisions
+          ctx.strokeStyle = gridLineCol;
+          ctx.lineWidth = Math.max(1.5, Math.round(canvas.width / 800));
+          ctx.beginPath();
+          // Verticals
+          ctx.moveTo(x + w / 3, y);
+          ctx.lineTo(x + w / 3, y + h);
+          ctx.moveTo(x + 2 * w / 3, y);
+          ctx.lineTo(x + 2 * w / 3, y + h);
+          // Horizontals
+          ctx.moveTo(x, y + h / 3);
+          ctx.lineTo(x + w, y + h / 3);
+          ctx.moveTo(x, y + 2 * h / 3);
+          ctx.lineTo(x + w, y + 2 * h / 3);
+          ctx.stroke();
+        }
+
+        // Trigger file download
+        const link = document.createElement('a');
+        const seconds = Math.round(video.currentTime);
+        link.download = `frame_composition_${seconds}s.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        
+        showHUD("CAPTURE EXPORTED");
+      } catch (err) {
+        console.error("Screenshot capture blocked:", err);
+        showHUD("ERROR: CORS BLOCKED");
+      }
+    }
+
+    function goBackToHome() {
+      resetCropState();
+      
+      video.pause();
+      video.removeAttribute('src');
+      try {
+        video.load();
+      } catch (err) {}
+      
+      if (isYoutube && ytPlayer) {
+        try {
+          ytPlayer.stopVideo();
+        } catch (err) {}
+        const ytPlayerEl = document.getElementById('yt-player');
+        if (ytPlayerEl) ytPlayerEl.style.display = 'none';
+      }
+      
+      isYoutube = false;
+      videoContainer.style.display = 'none';
+      video.style.display = 'block';
+      introScreen.classList.remove('fade-out');
+      
+      showHUD("RETURNED TO DASHBOARD");
+    }
+
+    // Sync elements bounds on window resize
+    window.addEventListener('resize', () => {
+      if (isYoutube) {
+        resizeVideoContainerYT();
+      } else {
+        resizeVideoContainer();
+      }
+      updateGridStyles();
+    });
+
+    // Keyboard Shortcuts System
+    window.addEventListener('keydown', (e) => {
+      // Ignore shortcut keys if user is typing in a text field
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+        // Special case: Escape should close URL input modal even when focused
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          hideUrlModal();
+        }
+        return;
+      }
+
+      // Backspace or Escape Key: Return to Dashboard Home Page
+      if (e.key === 'Backspace' || e.key === 'Escape') {
+        e.preventDefault();
+        if (urlOverlay.classList.contains('visible')) {
+          hideUrlModal();
+        } else {
+          goBackToHome();
+        }
+      }
+
+      // Spacebar: Play/Pause toggle
+      if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        togglePlay();
+      }
+
+      // H Key: Toggle overlay visibility
+      if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        gridElement.classList.toggle('hidden');
+        const isHidden = gridElement.classList.contains('hidden');
+        showHUD(isHidden ? "GRID HIDDEN" : "GRID SHOWN");
+      }
+
+      // C Key: Cycle grid alignment guide colors
+      if (e.key === 'c' || e.key === 'C') {
+        e.preventDefault();
+        const modes = ['white', 'black', 'red', 'yellow'];
+        const currentMode = gridElement.getAttribute('data-color-mode') || 'white';
+        const nextIndex = (modes.indexOf(currentMode) + 1) % modes.length;
+        const nextMode = modes[nextIndex];
+        gridElement.setAttribute('data-color-mode', nextMode);
+        showHUD(`COLOR: ${nextMode}`);
+      }
+
+      // R Key: Reset framing box coordinates and crop factor
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        if (isYoutube && ytPlayer) {
+          resetCropState();
+          resetGrid();
+        } else if (video.src) {
+          resetCropState();
+          resetGrid();
+        }
+      }
+
+      // Enter Key: Toggle Crop & Zoom factor
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        toggleCrop();
+      }
+
+      // Y or L Keys: Load YouTube link modal popup
+      if (e.key === 'y' || e.key === 'Y' || e.key === 'l' || e.key === 'L') {
+        e.preventDefault();
+        showUrlModal();
+      }
+
+      // S Key: Export current viewport composition capture
+      if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        takeScreenshot();
+      }
+
+      // M Key: Audio Mute Toggle
+      if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        if (isYoutube && ytPlayer) {
+          if (ytPlayer.isMuted()) {
+            ytPlayer.unMute();
+            showHUD(`VOLUME: ${ytPlayer.getVolume()}%`);
+          } else {
+            ytPlayer.mute();
+            showHUD("MUTED");
+          }
+        } else if (video.src) {
+          video.muted = !video.muted;
+          showHUD(video.muted ? "MUTED" : `VOLUME: ${Math.round(video.volume * 100)}%`);
+        }
+      }
+
+      // F Key: Browser native fullscreen toggle
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+          showHUD("FULLSCREEN ON");
+        } else {
+          document.exitFullscreen();
+          showHUD("FULLSCREEN OFF");
+        }
+      }
+
+      // ArrowLeft: Step backward (YT = 2s seek, local video = 0.04s single frame rate)
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (isYoutube && ytPlayer) {
+          const cur = ytPlayer.getCurrentTime();
+          ytPlayer.seekTo(Math.max(0, cur - 2), true);
+          showHUD("SEEK BACK");
+        } else if (video.src) {
+          video.pause();
+          video.currentTime = Math.max(0, video.currentTime - 0.04);
+          showHUD("STEP BACK");
+        }
+      }
+
+      // ArrowRight: Step forward (YT = 2s seek, local video = 0.04s single frame rate)
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (isYoutube && ytPlayer) {
+          const cur = ytPlayer.getCurrentTime();
+          ytPlayer.seekTo(cur + 2, true);
+          showHUD("SEEK FWD");
+        } else if (video.src) {
+          video.pause();
+          video.currentTime = Math.min(video.duration, video.currentTime + 0.04);
+          showHUD("STEP FWD");
+        }
+      }
+
+      // ArrowUp: Increment video audio volume
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (isYoutube && ytPlayer) {
+          ytPlayer.unMute();
+          const vol = Math.min(100, ytPlayer.getVolume() + 5);
+          ytPlayer.setVolume(vol);
+          showHUD(`VOL: ${vol}%`);
+        } else if (video.src) {
+          video.muted = false;
+          video.volume = Math.min(1, video.volume + 0.05);
+          showHUD(`VOL: ${Math.round(video.volume * 100)}%`);
+        }
+      }
+
+      // ArrowDown: Decrement video audio volume
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (isYoutube && ytPlayer) {
+          ytPlayer.unMute();
+          const vol = Math.max(0, ytPlayer.getVolume() - 5);
+          ytPlayer.setVolume(vol);
+          showHUD(`VOL: ${vol}%`);
+        } else if (video.src) {
+          video.muted = false;
+          video.volume = Math.max(0, video.volume - 0.05);
+          showHUD(`VOL: ${Math.round(video.volume * 100)}%`);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
